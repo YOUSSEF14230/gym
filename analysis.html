@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Analysis</title>
+<link rel="stylesheet" href="css/style.css">
+    <script src="js/jquery-3.7.1.min.js"></script>
+    <script src="js/plugins.js"></script>
+<style>
+/* Extra styles for analysis page */
+.progress-bar {
+    height: 25px;
+    border-radius: 12px;
+    background: #e5e7eb;
+    margin-bottom: 15px;
+    overflow: hidden;
+}
+.progress {
+    height: 100%;
+    width: 0;
+    background: #3b82f6;
+    text-align: right;
+    padding-right: 10px;
+    color: white;
+    font-weight: bold;
+    line-height: 25px;
+    border-radius: 12px;
+    transition: width 1s;
+}
+.analysis-card { 
+    padding: 20px; 
+    background: #e0f2fe; 
+    color: #0369a1; 
+    margin-bottom: 20px; 
+    border-radius: 12px; 
+    box-shadow: 0 10px 20px rgba(0,0,0,0.05);
+}
+</style>
+</head>
+<body>
+    <!-- Sidebar -->
+    <div class="sidebar">
+        <h2>Gym Tracker</h2>
+        <a href="dashboard.html">Dashboard</a>
+        <a href="users.html">Users</a>
+        <a href="settings.html">Settings</a>
+        <a href="analysis.html">Analysis</a>
+        <a href="#" id="logoutBtn">Logout</a>
+    </div>
+
+    <!-- Main Content -->
+    <div class="main">
+        <h2>Workout Analysis for <span id="user-display"></span></h2>
+
+        <!-- Overall Stats -->
+        <div class="analysis-card">
+            <h3>Total Workouts Completed</h3>
+            <p id="total-workouts">0</p>
+        </div>
+
+        <!-- Day Breakdown -->
+        <div class="analysis-card">
+            <h3>Workout Breakdown</h3>
+            <p>Push</p>
+            <div class="progress-bar"><div class="progress" id="push-bar">0%</div></div>
+            <p>Pull</p>
+            <div class="progress-bar"><div class="progress" id="pull-bar">0%</div></div>
+            <p>Legs</p>
+            <div class="progress-bar"><div class="progress" id="legs-bar">0%</div></div>
+        </div>
+
+        <!-- Next Goals -->
+        <div class="analysis-card">
+            <h3>Next Goals</h3>
+            <ul id="next-goals"></ul>
+        </div>
+    </div>
+
+<script>
+$(document).ready(function(){
+    let currentUser = localStorage.getItem("currentUser");
+    if(!currentUser) window.location.href="index.html";
+    $("#user-display").text(currentUser);
+
+    // Load user workouts from localStorage (simulate real data)
+    let allUsers = JSON.parse(localStorage.getItem("users")) || [];
+    let user = allUsers.find(u => u.username === currentUser);
+
+    if(!user) {
+        alert("User data not found");
+        return;
+    }
+
+    // If workouts not defined, initialize
+    if(!user.workouts) {
+        user.workouts = {
+            push: 0,
+            pull: 0,
+            legs: 0
+        };
+    }
+
+    // Calculate totals
+    let total = user.workouts.push + user.workouts.pull + user.workouts.legs;
+    $("#total-workouts").text(total);
+
+    function calcPercent(value) {
+        return total === 0 ? 0 : Math.round((value / total) * 100);
+    }
+
+    $("#push-bar").css("width", calcPercent(user.workouts.push) + "%")
+                  .text(calcPercent(user.workouts.push) + "%");
+    $("#pull-bar").css("width", calcPercent(user.workouts.pull) + "%")
+                  .text(calcPercent(user.workouts.pull) + "%");
+    $("#legs-bar").css("width", calcPercent(user.workouts.legs) + "%")
+                  .text(calcPercent(user.workouts.legs) + "%");
+
+    // Generate next goals dynamically
+    let goals = [];
+    if(user.workouts.push < 5) goals.push("Complete 2 more push workouts this week");
+    if(user.workouts.pull < 5) goals.push("Complete 2 more pull workouts this week");
+    if(user.workouts.legs < 5) goals.push("Complete 2 more leg workouts this week");
+    goals.push("Increase your squat weight by 5kg next week");
+    goals.push("Add 10 min cardio to daily routine");
+
+    $("#next-goals").html(goals.map(g => "<li>" + g + "</li>").join(""));
+});
+</script>
+</body>
+</html>

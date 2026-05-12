@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Gym Tracker - Dashboard</title>
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;700&display=swap" rel="stylesheet">
+<style>
+body { font-family: 'Roboto', sans-serif; margin:0; background:#f0f4f8; }
+.sidebar { width:240px; float:left; height:100vh; background:#1f2937; color:white; padding:20px; }
+.sidebar h2 { font-size:24px; margin-bottom:25px; }
+.sidebar a { display:block; color:white; text-decoration:none; margin:12px 0; font-weight:500; transition:0.2s; }
+.sidebar a:hover { text-decoration:underline; color:#60a5fa; }
+.main { margin-left:260px; padding:30px; }
+h2, h3 { color:#111827; }
+h2 { margin-bottom:20px; }
+.card { background:white; border-radius:12px; padding:25px; margin-bottom:25px; box-shadow:0 6px 15px rgba(0,0,0,0.05);}
+.card h3 { margin-bottom:15px; color:#1f2937; }
+ul { list-style:none; padding:0; }
+li { margin-bottom:12px; font-size:16px; display:flex; align-items:center; justify-content:space-between; }
+li span.exercise-name { flex:1; }
+input[type="checkbox"] { margin-right:10px; transform:scale(1.2); cursor:pointer; }
+.completed { text-decoration: line-through; color: #6b7280; }
+.day-title { font-weight:700; color:#1e40af; margin-top:15px; margin-bottom:10px; font-size:18px; cursor:pointer; }
+.progress-bar { width:100%; background:#e5e7eb; border-radius:10px; margin-bottom:20px; height:18px; }
+.progress-fill { height:100%; background:#3b82f6; border-radius:10px; width:0%; text-align:center; color:white; font-size:12px; line-height:18px; transition: width 0.3s;}
+.user-list { background:#fff; padding:15px; border-radius:12px; margin-top:20px; box-shadow:0 4px 12px rgba(0,0,0,0.05);}
+.user-list h3 { margin-bottom:15px; }
+.user-list ul { list-style:none; padding:0; }
+.user-list li { margin-bottom:5px; color:#111827; font-weight:500; }
+button.complete-set { padding:3px 8px; margin-left:10px; border:none; border-radius:5px; background:#3b82f6; color:white; cursor:pointer; transition:0.2s; }
+button.complete-set:hover { background:#2563eb; }
+.day-card { margin-bottom:15px; }
+.collapsed ul { display:none; }
+.today-card { background:#eff6ff; border-left:5px solid #3b82f6; padding:15px; margin-bottom:25px; border-radius:10px;}
+</style>
+</head>
+<body>
+
+<div class="sidebar">
+    <h2>Gym Tracker</h2>
+    <a href="dashboard.html">Dashboard</a>
+    <a href="analysis.html">Analysis</a>
+    <a href="settings.html">Settings</a>
+    <a href="#" id="logoutBtn">Logout</a>
+</div>
+
+<div class="main">
+<h2>Welcome, <span id="current-user"></span></h2>
+
+<div class="card today-card">
+    <h3>Today's Workout</h3>
+    <div id="today-workout">
+        <!-- Today's exercises -->
+    </div>
+</div>
+
+<div class="card">
+    <h3>Your Weekly Plan</h3>
+    <div class="progress-bar"><div class="progress-fill">0%</div></div>
+    <div id="workout-plan">
+        <!-- Weekly exercises -->
+    </div>
+</div>
+
+<div class="user-list card">
+    <h3>All Users & Progress</h3>
+    <ul id="all-users"></ul>
+</div>
+</div>
+
+<script>
+$(document).ready(function(){
+    let users = JSON.parse(localStorage.getItem("users")) || [];
+    let currentUser = localStorage.getItem("currentUser");
+    if(!currentUser) {
+        alert("Please login first.");
+        window.location.href = "index.html";
+    }
+
+    let user = users.find(u => u.username === currentUser);
+    $("#current-user").text(user.username);
+
+    if(!user.exercises){
+        user.exercises = {
+            "Day 1 - Push":[
+                {name:"Bench Press", sets:4, reps:10},
+                {name:"Overhead Shoulder Press", sets:3, reps:12},
+                {name:"Tricep Dips", sets:3, reps:15},
+                {name:"Incline Dumbbell Press", sets:3, reps:12},
+                {name:"Lateral Raises", sets:3, reps:15}
+            ],
+            "Day 2 - Pull":[
+                {name:"Pull Ups", sets:4, reps:10},
+                {name:"Barbell Rows", sets:4, reps:12},
+                {name:"Bicep Curls", sets:3, reps:15},
+                {name:"Face Pulls", sets:3, reps:12},
+                {name:"Lat Pulldown", sets:3, reps:12}
+            ],
+            "Day 3 - Legs":[
+                {name:"Squats", sets:4, reps:10},
+                {name:"Leg Press", sets:4, reps:12},
+                {name:"Lunges", sets:3, reps:12},
+                {name:"Leg Curls", sets:3, reps:15},
+                {name:"Calf Raises", sets:4, reps:20}
+            ]
+        };
+        localStorage.setItem("users", JSON.stringify(users));
+    }
+
+    if(!user.progress) user.progress = {};
+
+    function renderExercises(){
+        let workoutDiv = $("#workout-plan");
+        workoutDiv.empty();
+
+        for(let day in user.exercises){
+            let dayCard = $(`<div class="day-card">
+                                <div class="day-title">${day}</div>
+                                <ul></ul>
+                            </div>`);
+            let ul = dayCard.find("ul");
+            user.exercises[day].forEach((ex, idx)=>{
+                let checked = user.progress[day] && user.progress[day].includes(idx);
+                let completedClass = checked ? "completed" : "";
+                ul.append(`<li>
+                    <span class="exercise-name ${completedClass}">${ex.name} - ${ex.sets}x${ex.reps}</span>
+                    <button class="complete-set" data-day="${day}" data-idx="${idx}">${checked?'Undo':'Done'}</button>
+                </li>`);
+            });
+            workoutDiv.append(dayCard);
+        }
+
+        // Collapse/expand
+        $(".day-title").click(function(){
+            $(this).parent().toggleClass("collapsed");
+        });
+    }
+
+    function renderTodayWorkout(){
+        // For simplicity, show Day 1 as today
+        let todayDiv = $("#today-workout");
+        todayDiv.empty();
+        let day = "Day 1 - Push"; 
+        if(user.exercises[day]){
+            let ul = $("<ul></ul>");
+            user.exercises[day].forEach((ex, idx)=>{
+                let checked = user.progress[day] && user.progress[day].includes(idx);
+                let completedClass = checked ? "completed" : "";
+                ul.append(`<li>
+                    <span class="exercise-name ${completedClass}">${ex.name} - ${ex.sets}x${ex.reps}</span>
+                    <button class="complete-set" data-day="${day}" data-idx="${idx}">${checked?'Undo':'Done'}</button>
+                </li>`);
+            });
+            todayDiv.append(ul);
+        }
+    }
+
+    function updateProgress(){
+        let total=0, done=0;
+        for(let day in user.exercises){
+            total += user.exercises[day].length;
+            done += user.progress[day]?user.progress[day].length:0;
+        }
+        let percent = Math.round((done/total)*100);
+        $(".progress-fill").css("width", percent+"%").text(percent+"%");
+    }
+
+    renderExercises();
+    renderTodayWorkout();
+    updateProgress();
+
+    $(document).on("click",".complete-set", function(){
+        let day = $(this).data("day");
+        let idx = $(this).data("idx");
+        if(!user.progress[day]) user.progress[day]=[];
+        if(user.progress[day].includes(idx)){
+            user.progress[day] = user.progress[day].filter(i=>i!==idx);
+            $(this).siblings("span").removeClass("completed");
+            $(this).text("Done");
+        } else {
+            user.progress[day].push(idx);
+            $(this).siblings("span").addClass("completed");
+            $(this).text("Undo");
+        }
+        users = users.map(u=>u.username===user.username?user:u);
+        localStorage.setItem("users", JSON.stringify(users));
+        renderTodayWorkout();
+        renderExercises();
+        updateProgress();
+    });
+
+    // Render all users
+    let allUsersUl = $("#all-users");
+    allUsersUl.empty();
+    users.forEach(u=>{
+        let total = 0, done = 0;
+        for(let day in u.exercises){
+            total += u.exercises[day].length;
+            done += u.progress[day]?u.progress[day].length:0;
+        }
+        let percent = Math.round((done/total)*100);
+        allUsersUl.append(`<li>${u.username} - ${percent}% completed</li>`);
+    });
+
+    $("#logoutBtn").click(function(){
+        localStorage.removeItem("currentUser");
+        window.location.href="index.html";
+    });
+});
+</script>
+
+</body>
+</html>
